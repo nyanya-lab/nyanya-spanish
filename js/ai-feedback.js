@@ -130,8 +130,14 @@
             if (!box || typeof MutationObserver === 'undefined') return;
             new MutationObserver(() => {
                 if (box.classList.contains('hidden')) setAiInputSticky(true);
+                else aiResultMode = currentAiMode;   // 지금 결과 상자에 든 것이 어느 탭의 결과인가
             }).observe(box, { attributes: true, attributeFilter: ['class'] });
         })();
+        //   [냐냐 지적] 첨삭 노트에 갔다가 스→한 으로 오면 받은 첨삭이 사라졌다 (2026-12-01).
+        //   결과 상자는 탭 다섯이 같이 쓰는 한 칸이라 탭을 바꾸면 숨겼는데, 돌아와도 다시 안 보였다.
+        //   이제 그 결과를 낸 탭으로 돌아오면 다시 보여 준다 (다른 탭이 그사이 새 결과를 냈으면 그 탭 것이 된다).
+        //   한→스 는 탭을 바꾸면 미션째 새로 시작하는 탭이라 그대로 둔다.
+        let aiResultMode = null;
 
         // [냐냐 요청] 학습 팁 — 한 덩어리 줄글로 나오면 읽기 힘들어서 줄 단위로 나눠 그린다.
         //   프롬프트가 세 줄(잘한 점·규칙 설명·예시)로 주게 돼 있지만, 한 덩어리로 와도
@@ -191,6 +197,9 @@
         }
 
         function switchAiMode(mode) {
+            //   떠나는 탭의 결과가 이미 닫혀 있었으면(다음 문장 등) 돌아와도 되살리지 않는다
+            const leavingBox = document.getElementById('ai-feedback-result');
+            if (leavingBox && leavingBox.classList.contains('hidden') && aiResultMode === currentAiMode) aiResultMode = null;
             currentAiMode = mode;
             const btnKoEs = document.getElementById('ai-mode-btn-ko-es');
             const btnEsKo = document.getElementById('ai-mode-btn-es-ko');
@@ -228,7 +237,7 @@
             if (mode === 'ko-es') {
                 resetKoEsMissionState();
             } else if (mode === 'es-ko') {
-                document.getElementById('ai-free-input-es').value = '';
+                //   쓰던 글·받은 첨삭은 그대로 둔다 (다음 문장은 결과 상자의 '다음 문장' 이 비운다 — resetEsKoPane)
             } else if (mode === 'question') {
                 // 질문 목록은 '질문 관리' 모달에서 보여주므로 여기선 별도 처리 불필요
             } else if (mode === 'idiom') {
@@ -243,6 +252,10 @@
             } else if (mode === 'roleplay') {
                 //   다른 탭 갔다 와도 하던 대화는 그대로 둔다
                 renderRoleplay();
+            }
+            //   그 탭이 낸 결과가 상자에 남아 있으면 다시 보여 준다
+            if (mode !== 'ko-es' && mode !== 'note' && aiResultMode === mode && resultBox.innerText.trim()) {
+                resultBox.classList.remove('hidden');
             }
         }
 
