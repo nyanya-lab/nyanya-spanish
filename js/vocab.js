@@ -1850,7 +1850,8 @@ Output one item per line, same id, no line skipped.`;
                 ? `${tenseRulePrompt(tense)}\n\nEach line below is "verb -> a proposed answer". For EVERY verb, work out the answer yourself from the rules above FIRST, then output your own answer (keep the proposal only if your own derivation matches it). Output one item per verb, no verb skipped.\n\n${listText}`
                 : `${tenseRulePrompt(tense)}\n\nAnswer for every verb below. Output one item per verb, in the same order, no verb skipped.\n\n${listText}`;
 
-            const resp = await callGemini(prompt, 'Return ONLY JSON.', schema, 'minimal');
+            //   모델을 적어 둔다 — 여러 동사를 한 번에 묻는 일이라 3.5 Lite 와 경주시키지 않는다 (3.5 통째 활용은 깨진 적이 있다, 2026-12-01)
+            const resp = await callGemini(prompt, 'Return ONLY JSON.', schema, 'minimal', GEMINI_MODEL_FLASH_LITE);
             const data = extractAndParseJson(resp);
             const out = {};
             (data.items || []).forEach(it => {

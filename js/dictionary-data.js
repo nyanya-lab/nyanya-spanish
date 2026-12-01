@@ -459,6 +459,17 @@
             console.warn(`${GEMINI_MODEL_GRADE} 가 멈춘 것 같아 10분 동안 ${GEMINI_MODEL_FLASH_LITE} 로 바로 갑니다`);
         }
         async function callGemini(promptText, systemInstruction = '', jsonSchema = null, thinkingLevel = 'low', model = GEMINI_MODEL_FLASH_LITE, timeoutMs = 0) {
+            //   [냐냐 지적] 모델을 안 정한 호출(3.1 하나뿐이던 21곳 — 문법 힌트·번역·게임 채점·뜻 채우기 …)도
+            //   3.1 에 5초 먼저 기회를 주고, 답이 없으면 3.5 Lite 도 같이 묻는다 (2026-12-01). 모델을 일부러 적은 호출은 그대로.
+            //   3.5 Lite 는 low·minimal 이면 생각이 꺼져 답이 흐려지니 medium (minimal 을 부른 곳은 빠른 게 목적이라 그대로 minimal).
+            if (arguments.length < 5 && !timeoutMs && typeof raceGeminiChain === 'function') {
+                const backupLevel = String(thinkingLevel).toLowerCase() === 'minimal' ? 'minimal' : 'medium';
+                const tries = [[GEMINI_MODEL_FLASH_LITE, thinkingLevel]];
+                if (!isGradeModelDown()) tries.push([GEMINI_MODEL_GRADE, backupLevel]);
+                const okText = (t) => { if (!t) return ''; if (!jsonSchema) return t; try { return (typeof extractAndParseJson !== 'function' || extractAndParseJson(t)) ? t : ''; } catch (e) { return ''; } };
+                return raceGeminiChain(tries, (m, lvl, isLite) =>
+                    callGeminiRaw(promptText, systemInstruction, jsonSchema, lvl, m, isLite ? 0 : 30000, !isLite).then(okText), 'AI(기본)');
+            }
             const isGrade = model === GEMINI_MODEL_GRADE && GEMINI_MODEL_GRADE !== GEMINI_MODEL_FLASH_LITE;
             if (isGrade && isGradeModelDown()) {
                 const lvl = /^(medium|high)$/i.test(thinkingLevel) ? 'low' : thinkingLevel;
@@ -512,22 +523,44 @@
         const BACKUP_SENTENCE = [[GEMINI_MODEL_GRADE, 'medium'], ['gemini-3.5-flash', 'low']];
         const BACKUP_CHAT = [['gemini-3.5-flash', 'low'], [GEMINI_MODEL_GRADE, 'medium']];
         function isGeminiBusy(e) { return !!e && (e.timedOut || e.status === 429 || e.status >= 500); }
+        //   [냐냐 지적] "재미나이 api 개느려 — 거의 모든 곳" (2026-12-01). 그 시각 3.1 Lite 는 한 줄에 4~16초, 3.5 Lite 0.8초.
+        //   예전엔 3.1 이 15초 동안 답이 없어야 다음 모델로 넘어갔다. 이제 3.1 에 GEMINI_HEAD_START_MS 만 먼저 기회를 주고,
+        //   그때까지 답이 없으면 다음 모델도 **같이** 걸어 먼저 온 답을 쓴다 (앞 모델은 끊지 않는다 — 그쪽이 먼저 오면 그걸 쓴다).
+        //   어느 쪽이 실패하면 기다리지 않고 바로 그다음 모델을 건다. 3.1 이 멀쩡한 날은 5초 안에 오니 지금과 같다.
+        const GEMINI_HEAD_START_MS = 5000;
+        function raceGeminiChain(tries, run, label) {
+            return new Promise((resolve, reject) => {
+                let i = 0, left = 0, done = false, last = null, timer = null;
+                const next = () => {
+                    clearTimeout(timer);
+                    while (i < tries.length && tries[i][0] === GEMINI_MODEL_FLASH_LITE && Date.now() < liteSkipUntil) i++;
+                    if (i >= tries.length) { if (!left && !done) { done = true; reject(last || new Error('빈 답')); } return; }
+                    const [model, level] = tries[i++];
+                    const isLite = model === GEMINI_MODEL_FLASH_LITE;
+                    left++;
+                    run(model, level, isLite).then(t => {
+                        left--;
+                        if (done) return;
+                        if (t) { done = true; clearTimeout(timer); resolve(t); } else next();
+                    }, e => {
+                        left--;
+                        if (done) return;
+                        if (!isGeminiBusy(e)) { done = true; clearTimeout(timer); reject(e); return; }
+                        if (isLite && e.timedOut) liteSkipUntil = Date.now() + WITH_BACKUP_SKIP_MS;
+                        console.warn(`${label}: ${model} 막힘 → 다음 모델로`, e);
+                        last = e;
+                        next();
+                    });
+                    if (i < tries.length) timer = setTimeout(next, GEMINI_HEAD_START_MS);
+                };
+                next();
+            });
+        }
         async function callGeminiWithBackup(promptText, systemInstruction, jsonSchema, backups = BACKUP_SENTENCE) {
             const tries = [[GEMINI_MODEL_FLASH_LITE, 'low'], ...backups];
-            let last = null;
-            for (const [model, level] of tries) {
-                const isLite = model === GEMINI_MODEL_FLASH_LITE;
-                if (isLite && Date.now() < liteSkipUntil) continue;
-                try {
-                    return await callGeminiRaw(promptText, systemInstruction, jsonSchema, level, model, isLite ? WITH_BACKUP_LITE_MS : WITH_BACKUP_NEXT_MS, true);
-                } catch (e) {
-                    if (!isGeminiBusy(e)) throw e;
-                    if (isLite && e.timedOut) liteSkipUntil = Date.now() + WITH_BACKUP_SKIP_MS;
-                    console.warn(`${model} 막힘 → 다음 모델로`, e);
-                    last = e;
-                }
-            }
-            throw last;
+            const okText = (t) => { if (!t) return ''; if (!jsonSchema) return t; try { return (typeof extractAndParseJson !== 'function' || extractAndParseJson(t)) ? t : ''; } catch (e) { return ''; } };
+            return raceGeminiChain(tries, (model, level, isLite) =>
+                callGeminiRaw(promptText, systemInstruction, jsonSchema, level, model, isLite ? WITH_BACKUP_LITE_MS : WITH_BACKUP_NEXT_MS, true).then(okText), 'AI');
         }
 
         // ============================================================
@@ -670,7 +703,8 @@
                 const isLite = model === GEMINI_MODEL_FLASH_LITE;
                 if (isLite && Date.now() < liteSkipUntil) continue;
                 try {
-                    const text = await streamGemini(promptText, systemInstruction, level, onText, model, isLite ? WITH_BACKUP_LITE_MS : WITH_BACKUP_NEXT_MS);
+                    //   흘려 받기는 두 모델 글이 한 칸에 섞이니 경주 대신 첫 글자 제한만 줄인다 (15초 → 6초, 2026-12-01)
+                    const text = await streamGemini(promptText, systemInstruction, level, onText, model, isLite ? 6000 : WITH_BACKUP_NEXT_MS);
                     if (text) return text;
                 } catch (e) {
                     if (!isGeminiBusy(e)) throw e;
