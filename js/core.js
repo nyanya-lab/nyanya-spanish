@@ -6040,29 +6040,63 @@ let vocabulary = [];
                     ['<i class="fa-solid fa-lock text-slate-300"></i>', '새로고침 전 카드를 되살렸는데, 그 사이 다른 곳에서 점수가 바뀐 줄 — 여기서는 못 고쳐요']
                 ]);
 
+            //   [냐냐 요청] ⌨️ 자판 — 영어 자판으로 칠 때 스페인 기호가 나오는 자리 (2026-12-02)
+            //   ⚠️ js/es-keys.js 의 ES_SYMBOLS · altBracket 을 바꾸면 여기도 같이 고친다.
+            const keyCap = (k) => `<span class="inline-block min-w-[1.6rem] text-center px-1.5 py-0.5 rounded-md border border-slate-300 bg-white shadow-[0_1px_0_#cbd5e1] font-mono text-[11px] text-slate-700">${k}</span>`;
+            const keysHtml =
+                `<p class="text-[11px] text-slate-500 font-semibold leading-relaxed px-1">PC 에서 <b>한/영을 영어로</b> 두고 칠 때만 바뀌어요 (실제 스페인어 자판 자리). 폰은 폰 자판 그대로, 비밀번호·API 키 칸은 안 바뀌어요.</p>` +
+                legendBox('<i class="fa-solid fa-star text-violet-500"></i>', '자주 쓰는 것', '', [
+                    ['ñ / Ñ', `${keyCap(';')} (L 오른쪽) · Shift 같이`],
+                    ['á é í ó ú', `${keyCap("'")} (ñ 오른쪽) 누른 뒤 모음`],
+                    ['ü', `Shift + ${keyCap("'")} 누른 뒤 u`],
+                    ['¡ / ¿', `${keyCap('=')} (백스페이스 왼쪽) · Shift 같이`],
+                    ["' (작은따옴표)", `${keyCap('-')} (0 오른쪽)`],
+                    ['?', `Shift + ${keyCap('-')} · 또는 원래처럼 Shift + ${keyCap('/')}`],
+                    ['~', `원래처럼 Shift + ${keyCap('`')} (1 왼쪽)`],
+                    ['[ ]', `<b>Alt</b> + ${keyCap('[')} ${keyCap(']')} — 노트의 [사람] 같은 자리표시`],
+                    ['{ }', `<b>Alt</b> + Shift + ${keyCap('[')} ${keyCap(']')}`]
+                ]) +
+                legendBox('<i class="fa-solid fa-keyboard text-sky-500"></i>', '나머지 자리', '그냥 누를 때 → Shift 같이 누를 때', [
+                    [keyCap('/'), '- → ? (원래 그대로)'],
+                    [keyCap(','), ', → ;'],
+                    [keyCap('.'), '. → :'],
+                    [keyCap('['), '` → ^'],
+                    [keyCap(']'), '+ → *'],
+                    [keyCap('\\'), 'ç → Ç'],
+                    [keyCap('`'), 'º → ~ (원래 그대로)'],
+                    [keyCap('2'), '2 → "'],
+                    [keyCap('3'), '3 → ·'],
+                    [keyCap('6'), '6 → &'],
+                    [keyCap('7'), '7 → /'],
+                    [keyCap('8') + ' ' + keyCap('9'), '8 9 → ( )'],
+                    [keyCap('0'), '0 → =']
+                ]);
+
             const tabBtn = (key, label, icon) => `
                 <button id="help-tab-btn-${key}" onclick="switchHelpTab('${key}')"
                     class="flex-1 py-2.5 rounded-xl text-xs font-black transition-all">${icon} ${label}</button>`;
             return `
             <div class="sticky top-0 z-10 bg-white pb-3 -mt-1 pt-1">
-                <div class="grid grid-cols-4 gap-2 p-1 bg-slate-100 rounded-2xl border border-slate-200">
+                <div class="grid grid-cols-5 gap-1.5 p-1 bg-slate-100 rounded-2xl border border-slate-200">
                     ${tabBtn('word', '단어', '📖')}
                     ${tabBtn('idiom', '관용구', '📘')}
                     ${tabBtn('grammar', '문법', '📋')}
                     ${tabBtn('mark', '표시', '🏷️')}
+                    ${tabBtn('keys', '자판', '⌨️')}
                 </div>
             </div>
             <div id="help-pane-word" class="space-y-4">${wordHtml}${wordHtml2}</div>
             <div id="help-pane-idiom" class="hidden space-y-4">${idiomHtml}</div>
             <div id="help-pane-grammar" class="hidden space-y-4">${grammarHtml}</div>
-            <div id="help-pane-mark" class="hidden space-y-4">${markHtml}</div>`;
+            <div id="help-pane-mark" class="hidden space-y-4">${markHtml}</div>
+            <div id="help-pane-keys" class="hidden space-y-4">${keysHtml}</div>`;
         }
 
         // [냐냐 요청] 설명 모달의 단어 / 문법 탭 전환
         function switchHelpTab(which) {
             const on  = 'flex-1 py-2.5 rounded-xl text-xs font-black transition-all bg-white text-slate-900 shadow-sm';
             const off = 'flex-1 py-2.5 rounded-xl text-xs font-black transition-all text-slate-500 hover:text-slate-800';
-            ['word', 'idiom', 'grammar', 'mark'].forEach(key => {
+            ['word', 'idiom', 'grammar', 'mark', 'keys'].forEach(key => {
                 const pane = document.getElementById('help-pane-' + key);
                 const btn = document.getElementById('help-tab-btn-' + key);
                 if (pane) pane.classList.toggle('hidden', key !== which);

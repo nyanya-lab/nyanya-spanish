@@ -103,9 +103,27 @@
                 }
             }, true);
 
+            //   [냐냐 요청] 대괄호 — [ ] 자리가 스페인 글자(` +)로 바뀌어 칠 수가 없었다 (2026-12-02).
+            //   스페인 자판처럼 Alt 와 같이 누르면 [ ] (Shift 도 같이면 { }). 노트의 [사람] 같은 자리표시에 쓴다.
+            const altBracket = (e) => {
+                if (!e.altKey || e.metaKey) return null;
+                if (e.code === 'BracketLeft') return e.shiftKey ? '{' : '[';
+                if (e.code === 'BracketRight') return e.shiftKey ? '}' : ']';
+                return null;
+            };
+            window.esAltBracket = altBracket;
+
             document.addEventListener('keydown', (e) => {
                 const el = e.target;
                 if (!isEsField(el) || !e.isTrusted || e.isComposing) return;
+                const br = altBracket(e);
+                if (br) {
+                    e.preventDefault();
+                    el.setRangeText(br, el.selectionStart, el.selectionEnd, 'end');
+                    el._esDead = null;
+                    el.dispatchEvent(new Event('input', { bubbles: true }));
+                    return;
+                }
                 if (e.ctrlKey || e.metaKey || e.altKey) return;
                 const es = esCharForKey(e);
                 if (!es) return;
@@ -121,6 +139,8 @@
             document.addEventListener('keydown', (e) => {
                 const el = e.target;
                 if (!isEsRich(el) || !e.isTrusted || e.isComposing) return;
+                const br = altBracket(e);
+                if (br) { richDead = null; e.preventDefault(); document.execCommand('insertText', false, br); return; }
                 if (e.ctrlKey || e.metaKey || e.altKey) { richDead = null; return; }
                 const host = el.closest('[contenteditable="true"], [contenteditable=""]') || el;
                 const put = (s) => { e.preventDefault(); document.execCommand('insertText', false, s); };
