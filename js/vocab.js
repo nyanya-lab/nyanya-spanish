@@ -86,7 +86,16 @@
             imperfecto: ['none', '불규칙'],
             indefinido: ['none', '1인칭 -car ➡️ -qué', '1인칭 -zar ➡️ -cé', '1인칭 -gar ➡️ -gué',
                          '3인칭 e ➡️ i', '3인칭 o ➡️ u', '3인칭 i ➡️ y', '-ducir ➡️ -uj-', '완전 불규칙'],
+            //   [냐냐 요청] 미래는 선생님 정리본(0029)대로 어간 갈래 셋 (2026-12-14) — 어미는 늘 규칙과 같다.
+            //   예전엔 이 줄이 없어서 현재시제 갈래(e➡️ie …)가 떴다. 조건법도 어간이 같아서 같이 쓴다.
+            futuro: ['none', '-br-', '-dr-', '완전 불규칙'],
+            condicional: ['none', '-br-', '-dr-', '완전 불규칙'],
         };
+        const FUTURO_TYPE_GUIDE = `Irregularity types for the future / conditional (only the stem changes, endings stay regular):
+- "-br-" = haber→habr-, saber→sabr-, caber→cabr-
+- "-dr-" = poder→podr-, poner→pondr-, salir→saldr-, tener→tendr-, valer→valdr-, venir→vendr- (and compounds: detener, componer, convenir…)
+- "완전 불규칙" = decir→dir-, hacer→har-, querer→querr- (and compounds: deshacer, contradecir…)
+- "none" = infinitive + endings (hablaré, comeré, viviré; oír→oiré)`;
         const INDEFINIDO_TYPE_GUIDE = `Irregularity types for the pretérito indefinido (pick the FIRST that fits):
 - "1인칭 -car ➡️ -qué" = only yo changes spelling: buscar→busqué, tocar→toqué, sacar→saqué
 - "1인칭 -zar ➡️ -cé" = only yo: empezar→empecé, almorzar→almorcé, cruzar→crucé
@@ -141,7 +150,7 @@ Never add "estar".`;
 Conjugate each verb in this tense: ${label} (internal key: ${tense}), all 6 persons, with correct accents.
 "vos" means the Spanish 2nd person plural vosotros (-áis/-éis/-ís) — NEVER Argentinian voseo (-ás/-és).
 ${REFLEXIVE_RULE}
-Also classify the irregularity as EXACTLY one of: ${irregularTypesFor(tense).map(t => `"${t}"`).join(', ')} ("none" = fully regular).${tense === 'indefinido' ? '\n' + INDEFINIDO_TYPE_GUIDE : ''}`;
+Also classify the irregularity as EXACTLY one of: ${irregularTypesFor(tense).map(t => `"${t}"`).join(', ')} ("none" = fully regular).${tense === 'indefinido' ? '\n' + INDEFINIDO_TYPE_GUIDE : ''}${(tense === 'futuro' || tense === 'condicional') ? '\n' + FUTURO_TYPE_GUIDE : ''}`;
         }
         // ============================================================
         // [냐냐 결정] 단어 등록 AI 추천 — 활용표는 시제 하나씩 따로 묻는다 (2026-10-12).
