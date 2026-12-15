@@ -402,6 +402,33 @@ Also classify the irregularity as EXACTLY one of: ${irregularTypesFor(tense).map
             REG_PERSON_KEYS.forEach((k, i) => { forms[k] = (reflexive ? REG_REFLEXIVE_PRONOUNS[i] + ' ' : '') + list[i]; });
             return { forms, irregular };
         }
+        // [냐냐 요청] 직설법 미래 (2026-12-14·15) — 단어 등록 때도 채운다. 불완료과거처럼 AI 없이 코드로.
+        //   원형 + é·ás·á·emos·éis·án. 어간만 바뀌는 불규칙 11개(+ 겹낱말 detener·componer·convenir·deshacer …)는 선생님 정리본 갈래대로.
+        //   -ír 는 악센트를 떼고(oír → oiré), 재귀는 대명사를 앞에(me levantaré), 여러 낱말은 앞 동사만(darse de baja → me daré de baja).
+        //   bendecir · maldecir · predecir 는 규칙형으로 둔다. hay 는 여섯 칸 habrá.
+        //   12/14 에 동사 379개를 이 규칙으로 한 번에 채웠다 — 고치면 그것과 어긋나지 않게.
+        const FUTURO_STEMS = [['bendecir', null], ['maldecir', null], ['predecir', null], ['satisfacer', 'satisfar', '완전 불규칙'],
+            ['decir', 'dir', '완전 불규칙'], ['hacer', 'har', '완전 불규칙'], ['querer', 'querr', '완전 불규칙'],
+            ['haber', 'habr', '-br-'], ['saber', 'sabr', '-br-'], ['caber', 'cabr', '-br-'],
+            ['poder', 'podr', '-dr-'], ['poner', 'pondr', '-dr-'], ['salir', 'saldr', '-dr-'], ['tener', 'tendr', '-dr-'], ['valer', 'valdr', '-dr-'], ['venir', 'vendr', '-dr-']];
+        const FUTURO_ENDINGS = ['é', 'ás', 'á', 'emos', 'éis', 'án'];
+        function futuroFormsOf(infinitive) {
+            const raw = conjNorm(infinitive);
+            const forms = {};
+            if (raw === 'hay') { REG_PERSON_KEYS.forEach(k => { forms[k] = 'habrá'; }); return { forms, irregular: '-br-' }; }
+            const parts = raw.split(/\s+/).filter(Boolean);
+            let head = parts[0] || '';
+            const rest = parts.slice(1).join(' ');
+            const reflexive = /(ar|er|ir|ír)se$/.test(head);
+            if (reflexive) head = head.slice(0, -2);
+            if (!/(ar|er|ir|ír)$/.test(head)) return null;
+            let stem = head.replace(/ír$/, 'ir'), irregular = 'none';
+            for (const [end, s, t] of FUTURO_STEMS) {
+                if (head.endsWith(end)) { if (s) { stem = head.slice(0, head.length - end.length) + s; irregular = t; } break; }
+            }
+            REG_PERSON_KEYS.forEach((k, i) => { forms[k] = (reflexive ? REG_REFLEXIVE_PRONOUNS[i] + ' ' : '') + stem + FUTURO_ENDINGS[i] + (rest ? ' ' + rest : ''); });
+            return { forms, irregular };
+        }
         function regularGerundioForm(infinitive) {
             const w = conjNorm(infinitive);
             // 재귀는 대명사가 뒤에 붙고 악센트까지 생겨서(secándose) 계산이 복잡하다 — 건드리지 않는다
@@ -562,13 +589,18 @@ Also classify the irregularity as EXACTLY one of: ${irregularTypesFor(tense).map
             let cells = 0;
             const verbs = (vocabulary || []).filter(v => v.pos === 'verb');
             verbs.forEach(v => {
-                ['presente', 'indefinido', 'imperfecto', 'gerundio', 'participio'].forEach(t => {
+                ['presente', 'indefinido', 'imperfecto', 'futuro', 'gerundio', 'participio'].forEach(t => {
                     const c = getTenseConj(v, t);
                     if (!hasConjValues(c)) return;
                     cells++;
                     const saved = conjLabelOf(v, t);
                     let fix = null, note = '';
-                    if (t === 'imperfecto') {
+                    if (t === 'futuro') {
+                        //   미래도 코드로 잰다 (갈래: -br- · -dr- · 완전 불규칙)
+                        const calc = futuroFormsOf(v.word);
+                        if (!calc || calc.irregular === saved) return;
+                        fix = calc.irregular;
+                    } else if (t === 'imperfecto') {
                         //   불완료과거는 갈래가 규칙/불규칙 둘뿐 — ser · ir · ver 면 불규칙
                         const calc = imperfectoFormsOf(v.word);
                         if (!calc) return;
@@ -4102,6 +4134,19 @@ difference 는 유의어일 때만, 반드시 "${word.replace(/^(el|la|los|las)\
                             if (cell && (forceOverwrite || !cell.value.trim())) cell.value = imp.forms[k] || '';
                         });
                         applySingleTenseIrregular(impBlock, 'imperfecto', imp.irregular ? '불규칙' : 'none');
+                    }
+                }
+                // [냐냐 요청] 직설법 미래도 같이 (2026-12-15) — 불완료과거와 같은 방식, 코드로 만든다
+                const fut = futuroFormsOf(rawInf);
+                if (box && fut) {
+                    const futBlock = [...box.querySelectorAll('.conj-tense-block')].find(b => b.querySelector('.conj-block-tense').value === 'futuro');
+                    if (!futBlock) addTenseBlock('futuro', fut.forms, fut.irregular !== 'none' ? 'irregular' : 'regular', fut.irregular);
+                    else {
+                        CONJ_PERSON_KEYS.forEach(k => {
+                            const cell = futBlock.querySelector(`[data-person="${k}"]`);
+                            if (cell && (forceOverwrite || !cell.value.trim())) cell.value = fut.forms[k] || '';
+                        });
+                        applySingleTenseIrregular(futBlock, 'futuro', fut.irregular);
                     }
                 }
             }
